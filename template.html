@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub 收藏清單</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f6f8;--card:#fff;--ink:#1d2430;--muted:#5b6676;--edge:#dde1e8;--blue:#0063ca;--sel:#e3eefb}
+@media (prefers-color-scheme:dark){:root{--bg:#15181d;--card:#1e2229;--ink:#e6e9ee;--muted:#a0aab8;--edge:#343a45;--blue:#73b3ff;--sel:#21364f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+.wrap{max-width:1120px;margin:auto;padding:24px 20px 60px}
+h1{font-size:24px;margin:0}.meta{color:var(--muted);font-size:14px}
+#q{width:100%;height:48px;margin:16px 0;padding:0 16px;font:inherit;color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:12px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.cols{display:grid;grid-template-columns:270px minmax(0,1fr);gap:24px;align-items:start}
+nav{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+nav button{display:flex;justify-content:space-between;gap:8px;width:100%;min-height:44px;align-items:center;text-align:left;padding:4px 12px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer}
+nav button:hover{background:var(--card)}nav button[aria-pressed=true]{background:var(--sel);font-weight:600}
+nav span{color:var(--muted);font-weight:400}
+section{background:var(--card);border:1px solid var(--edge);border-radius:16px;padding:16px 20px 4px;margin-bottom:18px}
+h2{font-size:17px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) 190px;gap:4px 12px;padding:12px 0;border-top:1px solid var(--edge)}.row a{color:inherit;text-decoration:none}
+.main:hover .use{color:var(--blue)}.use{font-weight:500}
+.side{color:var(--muted);font-size:14px;overflow-wrap:anywhere}.row .rel{color:var(--blue)}.rel:hover{text-decoration:underline}
+.main b{color:var(--blue);font-weight:500;font-size:14px;overflow-wrap:anywhere}
+@media (max-width:760px){.row{grid-template-columns:44px minmax(0,1fr)}.side{grid-column:2}.cols{grid-template-columns:minmax(0,1fr)}nav{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px}nav button{width:auto;border:1px solid var(--edge)}}
+.star{width:44px;height:44px;margin-left:-10px;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer}.star[aria-pressed=true]{color:#d99000}.star:hover{background:var(--sel)}
+.note{width:100%;height:36px;margin-top:4px;padding:0 10px;margin-left:-10px;font:inherit;font-size:15px;color:inherit;background:none;border:1px solid transparent;border-radius:8px}.note:hover,.note:focus{border-color:var(--edge);background:var(--bg)}.note::placeholder{color:var(--muted)}
+#warn{color:#d64545;font-size:14px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>GitHub 收藏清單</h1>
+<div class="meta">共 <!--COUNT--> 個專案，資料讀取日期 <!--DATE-->。分類與中文用途由 AI 依專案說明撰寫。星號與註記只存在這個瀏覽器。</div>
+<div id="warn" role="status"></div>
+<input id="q" type="search" aria-label="搜尋收藏" placeholder="想找什麼？輸入用途、名稱或主題">
+<div class="cols"><nav id="nav" aria-label="用途分類"></nav><main id="list"></main></div>
+</div>
+<script>
+const DATA=/*DATA*/[];
+const q=document.getElementById('q'),nav=document.getElementById('nav'),list=document.getElementById('list'),warn=document.getElementById('warn');
+const cats=[...new Set(DATA.map(x=>x.c))],STAR='*',KEY='github-stars-marks';let cat='',hit=[];
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const link=(h,c)=>{const a=el('a',c);a.href=h;a.target='_blank';a.rel='noopener';return a};
+// 星號與註記只存在這個瀏覽器。每次存檔前重讀，另一個分頁剛寫的內容才不會被蓋掉。
+let marks={};
+const load=()=>{marks=JSON.parse(localStorage.getItem(KEY)||'{}')};
+const fail=()=>{warn.textContent='瀏覽器無法讀寫星號與註記，剛才的修改沒有存檔。'};
+const mark=n=>marks[n]||{};
+function save(name,change){
+  try{load();const m={...mark(name),...change};if(m.star||m.note)marks[name]=m;else delete marks[name];localStorage.setItem(KEY,JSON.stringify(marks));warn.textContent='';return true}catch(e){fail();return false}
+}
+function drawNav(){
+  nav.replaceChildren(...['',STAR,...cats].map(c=>{const n=c===STAR?hit.filter(x=>mark(x.n).star).length:c?hit.filter(x=>x.c===c).length:hit.length;const b=el('button','',c===STAR?'★ 星號':c||'全部');b.append(el('span','',n));b.setAttribute('aria-pressed',c===cat);if(c&&c!==STAR&&!n)b.style.display='none';b.onclick=()=>{cat=c;draw()};return b}));
+}
+function drawRow(x){
+  const row=el('div','row'),star=el('button','star'),body=el('div'),a=link('https://github.com/'+x.n,'main'),note=el('input','note'),side=el('div','side');
+  const show=()=>{const on=!!mark(x.n).star;star.textContent=on?'★':'☆';star.setAttribute('aria-pressed',on)};
+  star.setAttribute('aria-label','星號：'+x.n);show();
+  star.onclick=()=>{if(save(x.n,{star:mark(x.n).star?0:1})){show();drawNav()}};
+  a.title=x.d;a.append(el('div','use',x.u),el('b','',x.n));
+  note.value=mark(x.n).note||'';note.placeholder='加註記';note.setAttribute('aria-label','註記：'+x.n);
+  note.oninput=()=>save(x.n,{note:note.value.trim()});
+  body.append(a,note);
+  if(x.r){const r=link(x.r.h,'rel');r.textContent=(x.r.pre?'預發布 ':'')+x.r.v;side.append(r,el('div','','發布於 '+x.r.d))}else side.append(el('div','','沒有 release'));
+  side.append(el('div','','收藏於 '+x.at));
+  row.append(star,body,side);return row;
+}
+function draw(){
+  const words=q.value.toLowerCase().split(/\s+/).filter(Boolean);
+  hit=DATA.filter(x=>{const s=[x.n,x.u,x.d,mark(x.n).note||'',...x.t].join(' ').toLowerCase();return words.every(w=>s.includes(w))});
+  drawNav();
+  const shown=hit.filter(x=>!cat||(cat===STAR?mark(x.n).star:x.c===cat));
+  list.replaceChildren(...cats.flatMap(c=>{const xs=shown.filter(x=>x.c===c);if(!xs.length)return[];const s=el('section');s.append(el('h2','',c),...xs.map(drawRow));return[s]}));
+  if(!shown.length)list.append(el('p','meta',cat===STAR?'還沒有標星號的專案。':'沒有符合的收藏。'));
+}
+try{load()}catch(e){fail()}
+q.oninput=()=>{cat='';draw()};draw();
+</script>
+</body></html>

@@ -1,0 +1,9 @@
+# 執行後產生的檔案，內容是使用者自己的收藏
+stars.json
+to-label.md
+labels.json
+labels-new.json
+labels.tmp
+stars.html
+
+__pycache__/
